@@ -1,0 +1,41 @@
+name: Appraisal
+
+on: [push]
+
+jobs:
+  appraisal:
+    name: appraisal-${{ matrix.appraisal }}-${{ matrix.ruby }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['2.7.5', '3.0.3', '3.1.0', '3.2.0']
+        appraisal: [activesupport_5.2, activesupport_6.1, activesupport_7.0]
+        exclude:
+          - ruby: '3.0.3'
+            appraisal: activesupport_5.2
+          - ruby: '3.1.0'
+            appraisal: activesupport_5.2
+          - ruby: '3.2.0'
+            appraisal: activesupport_5.2
+    services:
+      postgres:
+        image: postgres:12.8
+        env:
+          POSTGRES_PASSWORD: postgres
+    env:
+      BUNDLE_GEMFILE: gemfiles/${{ matrix.appraisal }}.gemfile
+      RACK_ENV: test
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v2
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Install dependencies
+        run: |
+          gem install bundler:2.3.4 --no-document
+          bundle _2.3.4_ config set path vendor/bundle
+          bundle _2.3.4_ install --jobs=4 --retry=3
+      - name: Run specs
+        run: bundle _2.3.4_ exec appraisal ${{ matrix.appraisal }} rspec --require fivemat --format Fivemat
